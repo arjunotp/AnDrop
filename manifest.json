@@ -1,0 +1,17 @@
+{
+  "name": "AnDrop",
+  "short_name": "AnDrop",
+  "description": "Direct encrypted phone-to-phone file & text transfer between Android and iPhone — no PC needed.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080e1c",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
