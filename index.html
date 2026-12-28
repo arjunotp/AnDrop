@@ -30,6 +30,11 @@
       </div>
 
       <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="settingsBtn" title="Settings &amp; TURN server" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
         <button type="button" class="btn-ghost btn-sm hidden" id="disconnectBtn" title="Leave room">Disconnect</button>
         <button type="button" class="me-pill" id="renameBtn" title="Tap to rename this device">
           <span class="me-icon" id="meIcon"></span>
@@ -38,6 +43,18 @@
       </div>
     </header>
 
+    <!-- Share Sheet Queue Banner (Android share_target / iOS Shortcut) -->
+    <div class="share-banner hidden" id="shareBanner">
+      <div class="share-banner-info">
+        <strong id="shareBannerTitle">Ready to share</strong>
+        <span class="small muted" id="shareBannerSub">Connect to the other phone to send.</span>
+      </div>
+      <div class="share-banner-actions">
+        <button type="button" class="btn-primary btn-sm hidden" id="sendQueuedShareBtn">Send Now</button>
+        <button type="button" class="btn-ghost btn-sm" id="dismissShareBtn">Dismiss</button>
+      </div>
+    </div>
+
     <main class="main-content">
       <!-- View 1: Pair Directly (No PC) -->
       <section id="pairView" class="pair-view">
@@ -45,7 +62,7 @@
           <div class="hero-badge">Direct Phone-to-Phone • No PC Needed</div>
           <h1>Connect Android &amp; iPhone</h1>
           <p class="muted subtitle">
-            Scan this QR code with the other phone’s camera — or enter the code below. Files go <strong>directly</strong> between phones, encrypted end-to-end.
+            Scan this QR code with the other phone — or enter the code below. Files go <strong>directly</strong> between phones, encrypted end-to-end.
           </p>
 
           <div class="qr-section">
@@ -56,12 +73,19 @@
                 <span id="roomCodeText">---- ----</span>
               </button>
               <div class="pair-btn-row">
-                <button type="button" class="btn-primary btn-sm" id="shareLinkBtn">Share Link</button>
+                <button type="button" class="btn-primary btn-sm" id="scanQrBtn">Scan QR</button>
+                <button type="button" class="btn-secondary btn-sm" id="shareLinkBtn">Share Link</button>
                 <button type="button" class="btn-secondary btn-sm" id="copyLinkBtn">Copy Link</button>
                 <button type="button" class="btn-ghost btn-sm" id="newRoomBtn" title="Generate a new room code">New</button>
               </div>
               <p class="signal-note muted" id="signalStatus">Preparing encrypted room…</p>
             </div>
+          </div>
+
+          <!-- Quick Reconnect History -->
+          <div class="recent-wrap hidden" id="recentWrap">
+            <span class="recent-label">Recent Devices</span>
+            <div class="recent-chips" id="recentChips"></div>
           </div>
 
           <div class="divider"><span>OR</span></div>
@@ -81,9 +105,9 @@
           </form>
 
           <div class="offline-link-row">
-            <button type="button" class="link-btn" id="openOfflineBtn">
-              No internet? Use Offline Manual Pairing
-            </button>
+            <button type="button" class="link-btn" id="openOfflineBtn">Offline Manual Pairing</button>
+            <span class="sep">•</span>
+            <button type="button" class="link-btn" id="openIosShareBtn">iPhone Share Sheet Setup</button>
           </div>
         </div>
       </section>
@@ -103,6 +127,7 @@
               <div class="peer-name-row">
                 <h2 id="peerName">Connected Phone</h2>
                 <span class="p2p-badge" id="p2pBadge">Direct P2P</span>
+                <span class="wake-badge hidden" id="wakeBadge" title="Screen wake lock active">Awake</span>
               </div>
               <p class="muted small" id="peerSub">Encrypted device-to-device channel ready • Zero server storage</p>
             </div>
@@ -110,34 +135,59 @@
 
           <div class="send-grid">
             <button type="button" class="send-tile primary" id="sendMediaBtn">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>
               <span>Photos &amp; Videos</span>
             </button>
             <button type="button" class="send-tile" id="sendFilesBtn">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
               <span>Any File</span>
             </button>
             <button type="button" class="send-tile" id="sendTextBtn">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
               <span>Text / Link</span>
             </button>
+            <button type="button" class="send-tile" id="recordVoiceBtn">
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              <span>Voice Note</span>
+            </button>
           </div>
+
+          <!-- Inline Mini Chat Bar -->
+          <form class="quick-chat-bar" id="quickChatForm">
+            <input
+              type="text"
+              id="quickChatInput"
+              autocomplete="off"
+              placeholder="Send a quick message or paste a link…"
+              maxlength="4000"
+            />
+            <button type="submit" class="btn-primary btn-sm" aria-label="Send message">Send</button>
+          </form>
+        </div>
+
+        <!-- Reconnecting Banner (shown during transfer resume / auto-retry) -->
+        <div class="retry-banner hidden" id="retryBanner">
+          <span id="retryBannerText">Connection dropped — auto-reconnecting to resume transfer…</span>
+          <button type="button" class="btn-secondary btn-sm" id="manualRetryBtn">Retry Now</button>
         </div>
 
         <!-- Incoming Offers & Active Transfers -->
         <div class="stack" id="liveTransfers"></div>
 
-        <!-- Session Activity / Downloads -->
+        <!-- Session Activity / Downloads / Chat -->
         <section class="history-section">
           <div class="section-head">
             <h2>Received &amp; Sent</h2>
-            <label class="toggle-chip" title="Automatically accept incoming transfers">
-              <input type="checkbox" id="autoAcceptToggle" />
-              <span>Auto-accept</span>
-            </label>
+            <div class="head-controls">
+              <button type="button" class="btn-secondary btn-sm hidden" id="saveAllZipBtn">Save All (.zip)</button>
+              <label class="toggle-chip" title="Automatically accept incoming transfers">
+                <input type="checkbox" id="autoAcceptToggle" />
+                <span>Auto-accept</span>
+              </label>
+            </div>
           </div>
           <div class="history-list" id="historyList">
-            <div class="history-empty muted small">Files and text shared between your phones appear here.</div>
+            <div class="history-empty muted small">Files, voice notes, and chat messages appear here.</div>
           </div>
         </section>
       </section>
@@ -152,6 +202,54 @@
       <div class="drop-overlay-card">
         <h3>Drop files to send directly</h3>
         <p id="dropOverlayTarget">Encrypted peer-to-peer transfer</p>
+      </div>
+    </div>
+
+    <!-- Modal: In-App QR Scanner -->
+    <div class="modal-backdrop hidden" id="qrScanModal" role="dialog" aria-modal="true" aria-labelledby="qrScanTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="qrScanTitle">Scan QR Code</h3>
+          <button type="button" class="icon-close" data-close="qrScanModal" aria-label="Close">×</button>
+        </div>
+        <div class="modal-body qr-scan-body">
+          <div class="scanner-frame hidden" id="scannerFrame">
+            <video id="qrVideo" playsinline muted autoplay></video>
+            <div class="scanner-reticle" aria-hidden="true"></div>
+          </div>
+          <p class="muted small center" id="qrScanStatus">Starting camera…</p>
+          <div class="scanner-fallback hidden" id="qrScanFallback">
+            <p class="small">This browser doesn't support in-app live QR decoding yet. Point your phone's built-in <strong>Camera app</strong> at the QR code (it opens AnDrop automatically), or enter the 8-character code below:</p>
+            <form id="qrManualForm" class="join-form">
+              <input id="qrManualInput" type="text" maxlength="12" autocapitalize="characters" placeholder="e.g. K7P4-M2X9" />
+              <button type="submit" class="btn-primary btn-sm">Join</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Voice Note Recorder -->
+    <div class="modal-backdrop hidden" id="voiceModal" role="dialog" aria-modal="true" aria-labelledby="voiceModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="voiceModalTitle">Record Voice Note</h3>
+          <button type="button" class="icon-close" data-close="voiceModal" aria-label="Close">×</button>
+        </div>
+        <div class="modal-body voice-body">
+          <div class="voice-indicator" id="voiceIndicator">
+            <span class="rec-dot"></span>
+            <span class="voice-timer" id="voiceTimer">0:00 / 1:00</span>
+          </div>
+          <p class="muted small center" id="voiceHint">Tap Start to record a voice clip (up to 60 seconds).</p>
+          <audio id="voicePreview" controls class="hidden voice-audio"></audio>
+          <div class="modal-actions center-actions">
+            <button type="button" class="btn-primary" id="voiceStartBtn">Start Recording</button>
+            <button type="button" class="btn-danger hidden" id="voiceStopBtn">Stop</button>
+            <button type="button" class="btn-primary hidden" id="voiceSendBtn">Send Voice Note</button>
+            <button type="button" class="btn-ghost" data-close="voiceModal">Cancel</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -186,6 +284,80 @@
             <button type="submit" class="btn-primary">Save</button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Modal: Settings & TURN Server -->
+    <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="settingsModalTitle">Settings</h3>
+          <button type="button" class="icon-close" data-close="settingsModal" aria-label="Close">×</button>
+        </div>
+        <form id="settingsForm" class="modal-body">
+          <label class="setting-row">
+            <div>
+              <strong>Sound &amp; vibration alerts</strong>
+              <div class="muted small">Gentle chime when connected, offered, or done</div>
+            </div>
+            <input type="checkbox" id="soundToggle" />
+          </label>
+
+          <label class="setting-row" id="diskSaveRow">
+            <div>
+              <strong>Direct-to-disk saving (large videos)</strong>
+              <div class="muted small">Uses File System Access API on supported browsers</div>
+            </div>
+            <input type="checkbox" id="diskSaveToggle" />
+          </label>
+
+          <div class="setting-group">
+            <strong>Optional TURN Relay Server</strong>
+            <p class="muted small" style="margin:2px 0 8px;">Only needed if two phones on separate mobile data networks fail to connect directly via STUN.</p>
+            <input type="text" id="turnUrlInput" placeholder="turn:turn.example.com:3478" autocomplete="off" />
+            <div class="turn-creds">
+              <input type="text" id="turnUserInput" placeholder="Username (optional)" autocomplete="off" />
+              <input type="password" id="turnPassInput" placeholder="Credential (optional)" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="setting-links">
+            <button type="button" class="btn-secondary btn-sm" id="settingsIosGuideBtn">iPhone Share Sheet Setup</button>
+            <button type="button" class="btn-danger btn-sm" id="clearRecentBtn">Clear Recent Devices</button>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-ghost" data-close="settingsModal">Cancel</button>
+            <button type="submit" class="btn-primary">Save Settings</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: iPhone Share Sheet Setup -->
+    <div class="modal-backdrop hidden" id="iosShareModal" role="dialog" aria-modal="true" aria-labelledby="iosShareTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="iosShareTitle">iPhone Share Sheet Integration</h3>
+          <button type="button" class="icon-close" data-close="iosShareModal" aria-label="Close">×</button>
+        </div>
+        <div class="modal-body">
+          <p class="small"><strong>Saving out to iPhone:</strong> Already built-in! Tap <em>Save to Photos / Share</em> on any received photo, video, or file to open the native iOS Share Sheet.</p>
+          <p class="small"><strong>Sharing into AnDrop from any iPhone app:</strong> Apple doesn't let web apps register directly in the iOS Share Sheet via <code>manifest.json</code>, so add this 30-second Shortcut once:</p>
+          <ol class="guide-steps small">
+            <li>Open the <strong>Shortcuts</strong> app on your iPhone and tap <strong>+</strong>.</li>
+            <li>Tap the <strong>(i)</strong> button → enable <strong>Show in Share Sheet</strong> (accept <em>URLs, Text, Images, Files</em>).</li>
+            <li>Add action <strong>Open URLs</strong> using the link below (for text/links) — or <strong>Copy to Clipboard</strong> then open AnDrop for photos/files:</li>
+          </ol>
+          <div class="url-copy-row">
+            <code class="url-chip" id="iosShortcutUrl"></code>
+            <button type="button" class="btn-secondary btn-sm" id="copyIosShortcutBtn">Copy</button>
+          </div>
+          <p class="muted small">On <strong>Android Chrome</strong>, installing AnDrop to your Home Screen adds it directly to the native Android Share menu automatically.</p>
+          <div class="modal-actions">
+            <button type="button" class="btn-primary" data-close="iosShareModal">Got it</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -229,6 +401,8 @@
 
   <script src="./qr.js"></script>
   <script src="./signaling.js"></script>
+  <script src="./zip.js"></script>
+  <script src="./storage.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

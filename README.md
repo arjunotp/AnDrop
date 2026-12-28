@@ -1,43 +1,43 @@
 # AnDrop — Direct Android ↔ iPhone File Transfer (No PC Needed)
 
-A zero-dependency, **direct phone-to-phone** WebRTC PWA for transferring photos, videos, files, and text between **Android** and **iPhone** with **no PC in between** and **no app store install**.
+A zero-dependency, **direct phone-to-phone** WebRTC PWA for transferring photos, videos, files, voice notes, and chat between **Android** and **iPhone** with **no PC in between** and **no app store install**.
 
 ## One-Time Setup (15 seconds)
 
-Because iPhone Safari and Android Chrome require an `https://` link for WebRTC + PWA install, upload this folder **once** to any free static host (no backend, no build step, no database):
+Host this static folder **once** on any free `https://` static host (only one is needed):
 
-- **Netlify Drop:** Drag and drop this folder onto [app.netlify.com/drop](https://app.netlify.com/drop)
+- **Netlify Drop:** Drag and drop this folder onto [app.netlify.com/drop](https://app.netlify.com/drop) *(sign in free to keep your URL permanent)*
 - **Cloudflare Pages:** Create a project → **Upload assets** → drop this folder
 - **GitHub Pages:** Push these files to a repo → Settings → Pages → enable on `main`
 
-Bookmark that link (or tap **Share → Add to Home Screen** on iPhone and **Menu → Add to Home screen** on Android). **You never need a PC again.**
+Open that `https://` link on both phones and tap **Add to Home Screen** — you never need a PC again.
 
-## How to Transfer Between Android & iPhone
+## Features
 
-1. Open AnDrop on **Phone A** — it shows a **QR code** and an **8-character code** (e.g. `K7P4-M2X9`).
-2. Scan the QR code with **Phone B's camera** (or open AnDrop on Phone B and type the code).
-3. The two phones connect **directly via encrypted WebRTC (`Direct P2P`)** — works on the same Wi-Fi, a phone hotspot, **or even mobile data**.
-4. Tap **Photos & Videos**, **Any File**, or **Text / Link** to send.
-5. On the receiving phone, tap **Accept & Receive**, then tap **Save** (or **Save to Photos / Share** on iPhone/Android to save straight into your Photo Library!).
-
-## Privacy & Architecture
-
-- **No PC, no custom server, no cloud file storage.**
-- **Zero third-party JS libraries or CDNs** — pure HTML, CSS, and vanilla JS.
-- **End-to-end encrypted signaling:** [signaling.js](signaling.js) uses public MQTT-over-WSS relays (`broker.emqx.io` with automatic failover to `broker.hivemq.com`) solely to exchange WebRTC handshake packets. Both the MQTT topic and payload are derived from your room code using **SHA-256 + AES-256-GCM** (WebCrypto), so the relay cannot read your handshake.
-- **Direct encrypted transfer:** As soon as the `RTCDataChannel` opens, the signaling socket closes immediately. All files and text flow **directly phone-to-phone** encrypted by WebRTC DTLS/SCTP (32 KB chunks with backpressure for iOS Safari + Android Chrome stability).
-- **No internet? Offline Manual Pairing:** Both phones on the same Wi-Fi/hotspot can tap **No internet? Use Offline Manual Pairing** to exchange Offer/Answer codes directly with zero signaling relay and zero internet.
+- **Direct Encrypted WebRTC P2P:** Zero cloud file storage. End-to-end AES-256-GCM encrypted signaling (`broker.emqx.io` + automatic failover to `broker.hivemq.com`).
+- **Screen Wake Lock:** Keeps both screens awake automatically during active transfers so phones don't lock and drop WebRTC.
+- **One-Tap "Save All (.zip)":** Pure-JS ZIP builder (`zip.js`, STORE + CRC-32 + UTF-8 filenames) bundles multiple received files into a single `.zip` at original quality — great for iPhone Safari.
+- **In-App QR Scanner:** Scan the other phone's QR code right inside AnDrop (`BarcodeDetector` where supported, with graceful native Camera app / manual code fallback on browsers without it).
+- **Android Share Sheet (`share_target`):** Installing AnDrop on Android Chrome adds it directly to the native **Share** menu (*Gallery → Share → AnDrop*), queueing files/text in IndexedDB for one-tap sending.
+- **iPhone Share Sheet:**
+  - *Outbound:* Tap **Share / Photos** on any received item to open the native iOS Share Sheet (Save Image/Video straight to Photos).
+  - *Inbound:* Apple does not allow web PWAs to register directly in the iOS Share Sheet via `manifest.json`. Tap **iPhone Share Sheet Setup** inside AnDrop for a 30-second Apple Shortcuts recipe using `?share_text=...`.
+- **Connection Type Badge + Optional TURN:** Displays **Local Wi-Fi**, **Internet P2P (STUN)**, or **TURN Relay** via `pc.getStats()`, plus an optional custom **TURN Server** setting under the gear icon.
+- **Transfer Resume & Auto-Retry:** Automatically rejoins and resumes from the last received byte offset if Wi-Fi briefly drops mid-transfer (up to 4 retries).
+- **Chunked Large-File Storage (`storage.js`):**
+  - *Tier 1:* Direct-to-disk streaming via `showSaveFilePicker` on supported browsers (Android Chrome / Desktop) for files ≥ 20 MB.
+  - *Tier 2:* IndexedDB 2 MB batch staging on iOS Safari & other browsers to reduce RAM usage and preserve chunks for resume.
+  - *Tier 3:* Fast in-memory fallback for small files.
+- **Sound / Vibration Alerts & Recent Devices:** Gentle Web Audio chime + haptic buzz (toggleable in Settings) and 1-tap reconnect chips for previously paired devices (with simultaneous-join tie-breaking).
+- **Voice Notes & Mini Chat:** Inline quick-reply chat bar + `MediaRecorder` voice note recorder (auto-selects `webm/opus` on Android and `mp4/aac` on iPhone) with built-in `<audio>` playback.
+- **Offline Manual Pairing:** Exchange Offer/Answer codes directly over Wi-Fi/hotspot with zero internet and zero relay.
 
 ## Files
 
-- `index.html` — Mobile-first PWA UI
-- `styles.css` — Adaptive light/dark responsive styles
-- `app.js` — WebRTC P2P engine, chunked file transfer, thumbnails, offline handshake
-- `signaling.js` — Minimal MQTT 3.1.1 over WSS client with failover & AES-256-GCM encryption
+- `index.html`, `styles.css` — Mobile-first PWA UI & adaptive light/dark styling
+- `app.js` — WebRTC P2P engine, Wake Lock, QR scanner, voice notes, chat, auto-resume, TURN, alerts
+- `signaling.js` — Minimal MQTT 3.1.1-over-WSS client with failover & AES-256-GCM encryption
 - `qr.js` — Pure-JS ISO/IEC 18004 QR code SVG generator (Versions 1–10, ECC M)
-- `manifest.json`, `sw.js`, `icon.svg` — PWA manifest, offline app-shell cache, and icon
-
-## Limitations to Know
-
-- **Very large files (multi-GB) on mobile browsers:** Because received files are assembled in browser memory as a `Blob` before saving, transfers up to a few hundred MB work smoothly on modern phones; 4K multi-GB videos may hit iOS Safari tab memory limits.
-- **Strict carrier/corporate NATs:** On the same Wi-Fi or mobile hotspot, phones connect directly over LAN. Across two separate cellular networks with symmetric NAT, a TURN relay would be required for guaranteed traversal.
+- `zip.js` — Pure-JS zero-dependency ZIP builder (STORE, CRC-32, UTF-8)
+- `storage.js` — Tiered chunked storage engine (File System Access API + IndexedDB + share inbox)
+- `manifest.json`, `sw.js`, `icon.svg` — PWA manifest with Android `share_target`, offline cache v2, and icon
