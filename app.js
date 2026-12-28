@@ -52,6 +52,43 @@
     };
   }
 
+  function loadHotspot() {
+    try {
+      const hs = JSON.parse(localStorage.getItem("androp_hotspot") || "{}");
+      return {
+        ssid: String(hs.ssid || "").trim(),
+        pass: String(hs.pass || ""),
+        security: hs.security === "nopass" ? "nopass" : "WPA",
+      };
+    } catch {
+      return { ssid: "", pass: "", security: "WPA" };
+    }
+  }
+
+  function saveHotspot(hs) {
+    const clean = {
+      ssid: String(hs.ssid || "").trim(),
+      pass: hs.security === "nopass" ? "" : String(hs.pass || ""),
+      security: hs.security === "nopass" || !hs.pass ? "nopass" : "WPA",
+    };
+    state.hotspot = clean;
+    localStorage.setItem("androp_hotspot", JSON.stringify(clean));
+    return clean;
+  }
+
+  function escapeWifiField(val) {
+    return String(val || "").replace(/([\\;,:"])/g, "\\$1");
+  }
+
+  function buildWifiQrString(hs) {
+    const s = escapeWifiField(hs.ssid);
+    if (hs.security === "nopass" || !hs.pass) {
+      return `WIFI:T:nopass;S:${s};;`;
+    }
+    const p = escapeWifiField(hs.pass);
+    return `WIFI:T:WPA;S:${s};P:${p};;`;
+  }
+
   function loadRecent() {
     try {
       const arr = JSON.parse(localStorage.getItem("androp_recent") || "[]");
@@ -177,6 +214,10 @@
     peerId: randomId(12),
     me: detectSelf(),
     settings: loadSettings(),
+    hotspot: loadHotspot(),
+    hotspotMode: false,
+    pairStep: "androp",
+    hotspotPassVisible: false,
     roomCode: "",
     role: "host",
     signaling: null,
@@ -232,6 +273,28 @@
     sendQueuedShareBtn: $("sendQueuedShareBtn"),
     dismissShareBtn: $("dismissShareBtn"),
     pairView: $("pairView"),
+    pairTitle: $("pairTitle"),
+    pairSubtitle: $("pairSubtitle"),
+    hotspotStepper: $("hotspotStepper"),
+    stepHotspotBtn: $("stepHotspotBtn"),
+    stepAndropBtn: $("stepAndropBtn"),
+    hotspotQrPanel: $("hotspotQrPanel"),
+    hotspotQrBox: $("hotspotQrBox"),
+    hotspotDetailsView: $("hotspotDetailsView"),
+    hotspotSsidText: $("hotspotSsidText"),
+    hotspotPassField: $("hotspotPassField"),
+    hotspotPassText: $("hotspotPassText"),
+    copyHsSsidBtn: $("copyHsSsidBtn"),
+    toggleHsPassBtn: $("toggleHsPassBtn"),
+    copyHsPassBtn: $("copyHsPassBtn"),
+    hotspotNextBtn: $("hotspotNextBtn"),
+    editHotspotBtn: $("editHotspotBtn"),
+    hotspotQuickForm: $("hotspotQuickForm"),
+    hsQuickSsid: $("hsQuickSsid"),
+    hsQuickPass: $("hsQuickPass"),
+    hsQuickSkipBtn: $("hsQuickSkipBtn"),
+    andropQrPanel: $("andropQrPanel"),
+    andropCodeLabel: $("andropCodeLabel"),
     connectedView: $("connectedView"),
     qrBox: $("qrBox"),
     roomCodeText: $("roomCodeText"),
@@ -245,6 +308,7 @@
     recentChips: $("recentChips"),
     joinForm: $("joinForm"),
     joinInput: $("joinInput"),
+    openHotspotBtn: $("openHotspotBtn"),
     openOfflineBtn: $("openOfflineBtn"),
     openIosShareBtn: $("openIosShareBtn"),
     peerAvatar: $("peerAvatar"),
@@ -297,6 +361,9 @@
     turnUrlInput: $("turnUrlInput"),
     turnUserInput: $("turnUserInput"),
     turnPassInput: $("turnPassInput"),
+    hsSsidInput: $("hsSsidInput"),
+    hsPassInput: $("hsPassInput"),
+    hsSecuritySelect: $("hsSecuritySelect"),
     settingsIosGuideBtn: $("settingsIosGuideBtn"),
     clearRecentBtn: $("clearRecentBtn"),
     iosShareModal: $("iosShareModal"),
@@ -409,6 +476,53 @@
     }
   }
 
+  function renderHotspotPanel() {
+    const hs = state.hotspot;
+    const hasSsid = Boolean(hs && hs.ssid);
+    els.hotspotDetailsView.classList.toggle("hidden", !hasSsid);
+    els.hotspotQuickForm.classList.toggle("hidden", hasSsid);
+    if (!hasSsid) {
+      els.hotspotQrBox.innerHTML = `<div class="muted small center" style="padding:14px;">Enter your hotspot details to generate a Wi-Fi QR code.</div>`;
+      return;
+    }
+    const wifiStr = buildWifiQrString(hs);
+    try {
+      els.hotspotQrBox.innerHTML = window.AnDropQR.renderSvg(wifiStr, { border: 3, dark: "#0f172a", light: "#ffffff" });
+    } catch {
+      els.hotspotQrBox.textContent = hs.ssid;
+    }
+    els.hotspotSsidText.textContent = hs.ssid;
+    const isOpen = hs.security === "nopass" || !hs.pass;
+    els.hotspotPassField.classList.toggle("hidden", isOpen);
+    if (!isOpen) {
+      els.hotspotPassText.textContent = state.hotspotPassVisible ? hs.pass : "•".repeat(Math.min(14, Math.max(6, hs.pass.length)));
+      els.toggleHsPassBtn.textContent = state.hotspotPassVisible ? "Hide" : "Show";
+    }
+  }
+
+  function setPairStep(step) {
+    state.pairStep = step === "hotspot" ? "hotspot" : "androp";
+    const showStepper = state.hotspotMode || Boolean(state.hotspot && state.hotspot.ssid);
+    els.hotspotStepper.classList.toggle("hidden", !showStepper);
+    els.stepHotspotBtn.classList.toggle("active", state.pairStep === "hotspot");
+    els.stepHotspotBtn.setAttribute("aria-selected", String(state.pairStep === "hotspot"));
+    els.stepAndropBtn.classList.toggle("active", state.pairStep === "androp");
+    els.stepAndropBtn.setAttribute("aria-selected", String(state.pairStep === "androp"));
+
+    els.hotspotQrPanel.classList.toggle("hidden", state.pairStep !== "hotspot");
+    els.andropQrPanel.classList.toggle("hidden", state.pairStep !== "androp");
+
+    if (state.pairStep === "hotspot") {
+      els.pairTitle.textContent = "Step 1: Join iPhone Hotspot";
+      els.pairSubtitle.innerHTML = "Point the other phone's camera at this QR code to join your Personal Hotspot. Once connected, tap <strong>Connected? Show AnDrop QR →</strong>.";
+      renderHotspotPanel();
+    } else {
+      els.pairTitle.textContent = showStepper ? "Step 2: Connect on AnDrop" : "Connect Android & iPhone";
+      els.pairSubtitle.innerHTML = "Scan this QR code with the other phone — or enter the code below. Files go <strong>directly</strong> between phones, encrypted end-to-end.";
+      els.andropCodeLabel.textContent = showStepper ? "Step 2 — AnDrop Pairing Code" : "Pairing Code";
+    }
+  }
+
   function renderRecent() {
     const list = loadRecent();
     els.recentWrap.classList.toggle("hidden", !list.length);
@@ -440,6 +554,7 @@
     els.pairView.classList.remove("hidden");
     els.disconnectBtn.classList.add("hidden");
     els.retryBanner.classList.add("hidden");
+    setPairStep(state.hotspotMode ? state.pairStep : "androp");
     renderRecent();
     renderShareBanner();
   }
@@ -1657,6 +1772,9 @@
     els.soundToggle.checked = state.settings.sound;
     els.diskSaveToggle.checked = state.settings.diskSave;
     els.diskSaveRow.classList.toggle("hidden", !window.AnDropStorage.supportsFileSystemSave());
+    els.hsSsidInput.value = state.hotspot.ssid || "";
+    els.hsPassInput.value = state.hotspot.pass || "";
+    els.hsSecuritySelect.value = state.hotspot.security || "WPA";
     els.turnUrlInput.value = state.settings.turn.url || "";
     els.turnUserInput.value = state.settings.turn.user || "";
     els.turnPassInput.value = state.settings.turn.pass || "";
@@ -1672,11 +1790,53 @@
       user: els.turnUserInput.value.trim(),
       pass: els.turnPassInput.value,
     };
+    saveHotspot({
+      ssid: els.hsSsidInput.value,
+      pass: els.hsPassInput.value,
+      security: els.hsSecuritySelect.value,
+    });
     localStorage.setItem("androp_sound", state.settings.sound ? "1" : "0");
     localStorage.setItem("androp_disk_save", state.settings.diskSave ? "1" : "0");
     localStorage.setItem("androp_turn", JSON.stringify(state.settings.turn));
+    renderHotspotPanel();
+    if (state.pairView && !state.pairView.classList.contains("hidden")) {
+      setPairStep(state.pairStep);
+    }
     els.settingsModal.classList.add("hidden");
     toast("Settings saved", "success");
+  });
+
+  // Hotspot 2-Step QR Listeners
+  els.stepHotspotBtn.addEventListener("click", () => {
+    state.hotspotMode = true;
+    setPairStep("hotspot");
+  });
+  els.stepAndropBtn.addEventListener("click", () => setPairStep("androp"));
+  els.hotspotNextBtn.addEventListener("click", () => setPairStep("androp"));
+  els.openHotspotBtn.addEventListener("click", () => {
+    state.hotspotMode = true;
+    setPairStep("hotspot");
+  });
+  els.hsQuickSkipBtn.addEventListener("click", () => setPairStep("androp"));
+  els.copyHsSsidBtn.addEventListener("click", () => copyText(state.hotspot.ssid));
+  els.copyHsPassBtn.addEventListener("click", () => copyText(state.hotspot.pass));
+  els.toggleHsPassBtn.addEventListener("click", () => {
+    state.hotspotPassVisible = !state.hotspotPassVisible;
+    renderHotspotPanel();
+  });
+  els.editHotspotBtn.addEventListener("click", () => {
+    els.settingsBtn.click();
+    setTimeout(() => els.hsSsidInput.focus(), 60);
+  });
+  els.hotspotQuickForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const ssid = els.hsQuickSsid.value.trim();
+    const pass = els.hsQuickPass.value;
+    if (!ssid) return;
+    saveHotspot({ ssid, pass, security: pass ? "WPA" : "nopass" });
+    state.hotspotMode = true;
+    renderHotspotPanel();
+    toast("Hotspot QR ready!", "success");
   });
 
   els.clearRecentBtn.addEventListener("click", () => {
@@ -1688,7 +1848,7 @@
   // iPhone Share Sheet Guide
   function openIosShareModal() {
     const base = `${window.location.origin}${window.location.pathname}`;
-    els.iosShortcutUrl.textContent = `${base}?share_text=Shortcut%20Input`;
+    els.iosShortcutUrl.textContent = `${base}?hotspot=1`;
     els.iosShareModal.classList.remove("hidden");
   }
   els.openIosShareBtn.addEventListener("click", openIosShareModal);
@@ -1880,6 +2040,9 @@
     renderRecent();
 
     const params = new URLSearchParams(window.location.search);
+    // Capture #hash BEFORE any history.replaceState() strips it!
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    let cleanedUrl = false;
 
     // Android Web Share Target inbox check
     if (params.get("shared") === "1") {
@@ -1889,7 +2052,7 @@
         state.queuedShare = { files, text: payload.text || "" };
       }
       params.delete("shared");
-      history.replaceState({}, "", window.location.pathname + (params.toString() ? `?${params}` : ""));
+      cleanedUrl = true;
     }
 
     // iPhone Shortcut URL deep-link share check
@@ -1902,6 +2065,33 @@
       };
       params.delete("share_text");
       params.delete("share_url");
+      cleanedUrl = true;
+    }
+
+    // Hotspot QR mode (?hotspot=1) — reads optional credentials from URL #fragment (never sent to host!)
+    const hsFlag = params.get("hotspot") || params.get("hs");
+    const urlSsid = hashParams.get("ssid") || params.get("ssid") || "";
+    const urlPass = hashParams.get("pass") ?? params.get("pass") ?? null;
+    const urlSec = hashParams.get("sec") || params.get("sec") || "";
+    if (urlSsid || urlPass !== null) {
+      saveHotspot({
+        ssid: urlSsid || state.hotspot.ssid,
+        pass: urlPass !== null ? urlPass : state.hotspot.pass,
+        security: urlSec || (urlPass === "" ? "nopass" : "WPA"),
+      });
+      cleanedUrl = true;
+    }
+    if (hsFlag === "1" || hsFlag === "true") {
+      state.hotspotMode = true;
+      state.pairStep = "hotspot";
+      params.delete("hotspot");
+      params.delete("hs");
+      cleanedUrl = true;
+    }
+    params.delete("ssid");
+    params.delete("pass");
+    params.delete("sec");
+    if (cleanedUrl) {
       history.replaceState({}, "", window.location.pathname + (params.toString() ? `?${params}` : ""));
     }
 

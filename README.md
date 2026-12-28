@@ -19,9 +19,10 @@ Open that `https://` link on both phones and tap **Add to Home Screen** — you 
 - **One-Tap "Save All (.zip)":** Pure-JS ZIP builder (`zip.js`, STORE + CRC-32 + UTF-8 filenames) bundles multiple received files into a single `.zip` at original quality — great for iPhone Safari.
 - **In-App QR Scanner:** Scan the other phone's QR code right inside AnDrop (`BarcodeDetector` where supported, with graceful native Camera app / manual code fallback on browsers without it).
 - **Android Share Sheet (`share_target`):** Installing AnDrop on Android Chrome adds it directly to the native **Share** menu (*Gallery → Share → AnDrop*), queueing files/text in IndexedDB for one-tap sending.
-- **iPhone Share Sheet:**
+- **iPhone Share Sheet & Auto-Hotspot QR Flow:**
   - *Outbound:* Tap **Share / Photos** on any received item to open the native iOS Share Sheet (Save Image/Video straight to Photos).
-  - *Inbound:* Apple does not allow web PWAs to register directly in the iOS Share Sheet via `manifest.json`. Tap **iPhone Share Sheet Setup** inside AnDrop for a 30-second Apple Shortcuts recipe using `?share_text=...`.
+  - *Inbound:* Use Apple Shortcuts to check Wi-Fi → turn on Personal Hotspot if disconnected → open `https://<your-site>/?hotspot=1` (plus optional `#ssid=NAME&pass=PASS` fragment so your password is never sent to GitHub Pages). AnDrop shows a **Step 1: Wi-Fi Hotspot Join QR** (`WIFI:T:WPA;S:...;P:...;;`) with SSID/password copy buttons, then transitions to **Step 2: AnDrop Pairing QR**.
+  - Hotspot details can also be saved once locally inside **Settings → iPhone Personal Hotspot QR** (stored only in `localStorage`).
 - **Connection Type Badge + Optional TURN:** Displays **Local Wi-Fi**, **Internet P2P (STUN)**, or **TURN Relay** via `pc.getStats()`, plus an optional custom **TURN Server** setting under the gear icon.
 - **Transfer Resume & Auto-Retry:** Automatically rejoins and resumes from the last received byte offset if Wi-Fi briefly drops mid-transfer (up to 4 retries).
 - **Chunked Large-File Storage (`storage.js`):**

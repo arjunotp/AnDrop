@@ -1,4 +1,4 @@
-const CACHE_NAME = "androp-direct-v2";
+const CACHE_NAME = "androp-direct-v3";
 const ASSETS = [
   "./",
   "./index.html",

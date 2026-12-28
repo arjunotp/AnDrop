@@ -160,6 +160,50 @@ button { font-family: inherit; cursor: pointer; }
 .btn-ghost:hover { background: var(--surface-alt); }
 .btn-danger { background: var(--danger-soft); color: var(--danger); }
 .btn-sm { padding: 6px 11px; font-size: 0.82rem; min-height: 36px; border-radius: 10px; }
+.btn-xs { padding: 4px 9px; font-size: 0.76rem; min-height: 28px; border-radius: 8px; }
+
+/* Hotspot 2-Step Switcher & Details */
+.hotspot-stepper {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  margin-bottom: 16px;
+  padding: 5px; border-radius: 999px;
+  background: var(--surface-alt); border: 1px solid var(--border);
+}
+.step-pill {
+  border: none; background: transparent; color: var(--muted);
+  padding: 7px 14px; border-radius: 999px;
+  font-size: 0.82rem; font-weight: 700;
+  transition: background 0.15s, color 0.15s;
+}
+.step-pill.active {
+  background: var(--accent); color: #fff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+}
+.step-arrow { color: var(--muted); font-size: 0.85rem; }
+
+.hotspot-details { width: 100%; max-width: 340px; }
+.hs-field {
+  width: 100%;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 8px 11px; border-radius: 12px;
+  background: var(--surface-alt); border: 1px solid var(--border);
+}
+.hs-key { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.hs-val-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hs-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.94rem; }
+
+.hotspot-setup { width: 100%; max-width: 340px; }
+.hotspot-setup input {
+  width: 100%; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 0.9rem; outline: none;
+}
+.hotspot-setup input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.select-input {
+  width: 100%; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 0.9rem; outline: none;
+}
 
 .link-btn {
   background: none; border: none; color: var(--accent);

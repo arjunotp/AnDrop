@@ -60,15 +60,63 @@
       <section id="pairView" class="pair-view">
         <div class="hero-card">
           <div class="hero-badge">Direct Phone-to-Phone • No PC Needed</div>
-          <h1>Connect Android &amp; iPhone</h1>
-          <p class="muted subtitle">
+          <h1 id="pairTitle">Connect Android &amp; iPhone</h1>
+          <p class="muted subtitle" id="pairSubtitle">
             Scan this QR code with the other phone — or enter the code below. Files go <strong>directly</strong> between phones, encrypted end-to-end.
           </p>
 
-          <div class="qr-section">
+          <!-- 2-Step Hotspot -> AnDrop Switcher -->
+          <div class="hotspot-stepper hidden" id="hotspotStepper" role="tablist" aria-label="Hotspot pairing steps">
+            <button type="button" class="step-pill active" id="stepHotspotBtn" role="tab" aria-selected="true">1. Join Hotspot</button>
+            <span class="step-arrow" aria-hidden="true">→</span>
+            <button type="button" class="step-pill" id="stepAndropBtn" role="tab" aria-selected="false">2. Connect AnDrop</button>
+          </div>
+
+          <!-- Step 1: Personal Hotspot Wi-Fi Join QR -->
+          <div class="qr-section hotspot-panel hidden" id="hotspotQrPanel">
+            <div class="qr-box" id="hotspotQrBox" aria-label="Wi-Fi Hotspot QR code"></div>
+            <div class="code-panel hotspot-details" id="hotspotDetailsView">
+              <span class="code-label">Step 1 — Scan to Join Hotspot</span>
+              <div class="hs-field">
+                <span class="hs-key">Network</span>
+                <div class="hs-val-row">
+                  <strong class="hs-val" id="hotspotSsidText">—</strong>
+                  <button type="button" class="btn-secondary btn-xs" id="copyHsSsidBtn">Copy</button>
+                </div>
+              </div>
+              <div class="hs-field" id="hotspotPassField">
+                <span class="hs-key">Password</span>
+                <div class="hs-val-row">
+                  <code class="hs-val mono" id="hotspotPassText">••••••</code>
+                  <button type="button" class="btn-ghost btn-xs" id="toggleHsPassBtn">Show</button>
+                  <button type="button" class="btn-secondary btn-xs" id="copyHsPassBtn">Copy</button>
+                </div>
+              </div>
+              <div class="pair-btn-row">
+                <button type="button" class="btn-primary btn-sm" id="hotspotNextBtn">Connected? Show AnDrop QR →</button>
+                <button type="button" class="btn-ghost btn-sm" id="editHotspotBtn">Edit</button>
+              </div>
+              <p class="signal-note muted">Make sure <strong>Allow Others to Join</strong> is ON in iPhone Personal Hotspot.</p>
+            </div>
+
+            <!-- Inline one-time setup when Hotspot details haven't been saved yet -->
+            <form class="code-panel hotspot-setup hidden" id="hotspotQuickForm">
+              <span class="code-label">Save Your iPhone Hotspot Once</span>
+              <input type="text" id="hsQuickSsid" placeholder="Hotspot name (e.g. Arjun's iPhone)" maxlength="64" required />
+              <input type="text" id="hsQuickPass" placeholder="Hotspot password (leave blank if open)" maxlength="64" />
+              <div class="pair-btn-row">
+                <button type="submit" class="btn-primary btn-sm">Generate Hotspot QR</button>
+                <button type="button" class="btn-ghost btn-sm" id="hsQuickSkipBtn">Skip to AnDrop QR</button>
+              </div>
+              <p class="signal-note muted">Saved only on this phone — never sent to GitHub Pages.</p>
+            </form>
+          </div>
+
+          <!-- Step 2: AnDrop Pairing QR -->
+          <div class="qr-section" id="andropQrPanel">
             <div class="qr-box" id="qrBox" aria-label="Pairing QR code"></div>
             <div class="code-panel">
-              <span class="code-label">Pairing Code</span>
+              <span class="code-label" id="andropCodeLabel">Pairing Code</span>
               <button type="button" class="code-display" id="copyCodeBtn" title="Tap to copy code">
                 <span id="roomCodeText">---- ----</span>
               </button>
@@ -105,6 +153,8 @@
           </form>
 
           <div class="offline-link-row">
+            <button type="button" class="link-btn" id="openHotspotBtn">Hotspot QR</button>
+            <span class="sep">•</span>
             <button type="button" class="link-btn" id="openOfflineBtn">Offline Manual Pairing</button>
             <span class="sep">•</span>
             <button type="button" class="link-btn" id="openIosShareBtn">iPhone Share Sheet Setup</button>
@@ -312,6 +362,19 @@
           </label>
 
           <div class="setting-group">
+            <strong>iPhone Personal Hotspot QR (saved locally)</strong>
+            <p class="muted small" style="margin:2px 0 8px;">Shown automatically when your Shortcut opens AnDrop with <code>?hotspot=1</code>. Stored only on this device.</p>
+            <input type="text" id="hsSsidInput" placeholder="Hotspot name (e.g. Arjun's iPhone)" autocomplete="off" />
+            <div class="turn-creds">
+              <input type="text" id="hsPassInput" placeholder="Hotspot password" autocomplete="off" />
+              <select id="hsSecuritySelect" class="select-input">
+                <option value="WPA">WPA2 / WPA3</option>
+                <option value="nopass">Open (no password)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-group">
             <strong>Optional TURN Relay Server</strong>
             <p class="muted small" style="margin:2px 0 8px;">Only needed if two phones on separate mobile data networks fail to connect directly via STUN.</p>
             <input type="text" id="turnUrlInput" placeholder="turn:turn.example.com:3478" autocomplete="off" />
@@ -345,14 +408,15 @@
           <p class="small"><strong>Saving out to iPhone:</strong> Already built-in! Tap <em>Save to Photos / Share</em> on any received photo, video, or file to open the native iOS Share Sheet.</p>
           <p class="small"><strong>Sharing into AnDrop from any iPhone app:</strong> Apple doesn't let web apps register directly in the iOS Share Sheet via <code>manifest.json</code>, so add this 30-second Shortcut once:</p>
           <ol class="guide-steps small">
-            <li>Open the <strong>Shortcuts</strong> app on your iPhone and tap <strong>+</strong>.</li>
-            <li>Tap the <strong>(i)</strong> button → enable <strong>Show in Share Sheet</strong> (accept <em>URLs, Text, Images, Files</em>).</li>
-            <li>Add action <strong>Open URLs</strong> using the link below (for text/links) — or <strong>Copy to Clipboard</strong> then open AnDrop for photos/files:</li>
+            <li>Open the <strong>Shortcuts</strong> app → tap <strong>+</strong> → tap <strong>(i)</strong> → enable <strong>Show in Share Sheet</strong>.</li>
+            <li>Add <strong>Get Network Details</strong> (<em>Wi-Fi → Network Name</em>).</li>
+            <li>Add <strong>If</strong> <em>Network Name</em> <strong>does not have any value</strong> → add <strong>Set Personal Hotspot</strong> (<em>Turn On</em>) → <strong>Open URLs</strong> with the Hotspot link below (and in <strong>Otherwise</strong>, open the normal link with <code>?share_text=</code>).</li>
           </ol>
           <div class="url-copy-row">
             <code class="url-chip" id="iosShortcutUrl"></code>
             <button type="button" class="btn-secondary btn-sm" id="copyIosShortcutBtn">Copy</button>
           </div>
+          <p class="muted small">Tip: Save your Hotspot name &amp; password once in <strong>Settings</strong> so the password never needs to be in the URL. Or pass it privately in the fragment: <code>?hotspot=1#ssid=NAME&amp;pass=PASS</code>.</p>
           <p class="muted small">On <strong>Android Chrome</strong>, installing AnDrop to your Home Screen adds it directly to the native Android Share menu automatically.</p>
           <div class="modal-actions">
             <button type="button" class="btn-primary" data-close="iosShareModal">Got it</button>
